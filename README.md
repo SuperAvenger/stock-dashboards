@@ -1,64 +1,47 @@
-# 📊 股票监控看板
+# 📊 港美股监控看板 - GitHub Actions 自动化版
 
-每日自动生成港股/美股监控看板，推送到飞书 + 部署到 GitHub Pages。
+基于长桥 OpenAPI 与 yfinance 的自动化港美股量化监控系统，工作日定时生成静态看板部署到 GitHub Pages，并通过飞书智能去重推送信号变化。
 
-## 功能
+> AI 资讯日报由独立仓库 [ai-news-daily](https://github.com/SuperAvenger/ai-news-daily) 独家负责，本仓库仅聚焦港美股看板与投研信号，避免重复推送。
 
-- ✅ 每天早上 7:00 自动更新
-- ✅ 港股 + 美股双看板
-- ✅ 飞书推送摘要
-- ✅ GitHub Pages 托管 HTML 看板
-- ✅ 量化评分系统（0-100 分）
+## 运行计划与生产入口
 
-## 配置
+- **定时计划**（`.github/workflows/daily-dashboards.yml`）：工作日北京时间 `08:30` 与 `17:30`（UTC `30 0,9 * * 1-5`），支持 `workflow_dispatch`（可选 `push_full_snapshot`）；PR 仅跑回归测试不触发推送与部署。
+- **生产入口**：
+  1. `scripts/dashboard_static_generator.py`（港股 9 只，读取 `config/stocks.json`）
+  2. `scripts/dashboard_generator_us.py`（美股 6 只，读取 `config/stocks.json`）
+  3. `scripts/push_to_feishu.py`（结合 Pages 上 `push-state.json` 去重推送飞书）
+  4. `scripts/archive_run.py`（构建只增不覆盖月度归档包，上传 90 天 Actions Artifact，并在配置 `ARCHIVE_REPO_TOKEN` 时同步至私有 `SuperAvenger/ops-data-archive`）
 
-### 1. GitHub Secrets
+> `scripts/` 下早期的 `hk_dashboard*.py` / `us_dashboard*.py` 为历史版本，不参与线上生产。
 
-在仓库 Settings → Secrets and variables → Actions 添加：
+## 监控股票池（单一数据源：`config/stocks.json`）
 
-| Secret Name | Value |
-|------------|-------|
-| `LONGPORT_APP_KEY` | 长桥 APP_KEY |
-| `LONGPORT_ACCESS_TOKEN` | 长桥 Access Token |
-| `FEISHU_WEBHOOK` | 飞书机器人 Webhook |
+- **港股（9 只）**：`09988.HK` 阿里巴巴、`00700.HK` 腾讯控股、`03690.HK` 美团、`01810.HK` 小米集团、`09961.HK` 携程、`01024.HK` 快手、`09618.HK` 京东、`09999.HK` 网易、`00981.HK` 中芯国际。
+- **美股（6 只）**：`NVDA.US` 英伟达、`TSM.US` 台积电、`CRCL.US` Circle、`TSLA.US` 特斯拉、`GOOGL.US` 谷歌、`BABA.US` 阿里巴巴。
 
-### 2. 股票池配置
+## GitHub Secrets 配置
 
-编辑 `config/stocks.json` 添加/删除股票。
+| Secret | 必填 | 用途 |
+|---|---|---|
+| `LONGPORT_APP_KEY` | 是 | 长桥 OpenAPI App Key |
+| `LONGPORT_APP_SECRET` | 是 | 长桥 OpenAPI App Secret |
+| `LONGPORT_ACCESS_TOKEN` | 是 | 长桥 OpenAPI Access Token（90 天轮换） |
+| `FEISHU_WEBHOOK` | 是 | 飞书机器人 Webhook |
+| `ARCHIVE_REPO_TOKEN` | 否 | 仅授权 `SuperAvenger/ops-data-archive` Contents Read/Write 的细粒度 PAT |
 
-## 本地测试
+## 本地验证（离线单测）
 
 ```bash
-# 安装依赖
-pip install pandas numpy requests
-
-# 设置环境变量
-export LONGPORT_APP_KEY="your_key"
-export LONGPORT_ACCESS_TOKEN="your_token"
-export FEISHU_WEBHOOK="your_webhook"
-
-# 运行
-python scripts/hk_dashboard.py
-python scripts/us_dashboard.py
-python scripts/push_to_feishu.py
+pip install -r requirements.txt
+python -m unittest discover -s tests -v
 ```
 
-## 手动触发
+可选环境变量：`OUTPUT_DIR`（默认 `./output`）、`ARCHIVE_DIR`（本地非覆盖月度归档目录）、`APP_TIMEZONE`（默认 `Asia/Shanghai`）。
 
-在 GitHub Actions 页面点击 "Run workflow" 手动运行。
+## 在线看板
 
-## 输出
+- 🇭🇰 港股监控看板：https://SuperAvenger.github.io/stock-dashboards/hk-dashboard.html
+- 🇺🇸 美股监控看板：https://SuperAvenger.github.io/stock-dashboards/us-dashboard.html
 
-- `output/hk-dashboard.html` - 港股看板
-- `output/us-dashboard.html` - 美股看板
-- `output/hk-data.json` - 港股数据
-- `output/us-data.json` - 美股数据
-
-## 查看在线看板
-
-- 🇭🇰 [港股看板](https://SuperAvenger.github.io/stock-dashboards/hk-dashboard.html)
-- 🇺🇸 [美股看板](https://SuperAvenger.github.io/stock-dashboards/us-dashboard.html)
-
-## License
-
-MIT
+> 本工具仅用于投研数据展示与个人复盘参考，不构成投资建议。

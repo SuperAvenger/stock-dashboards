@@ -1,89 +1,38 @@
 # 🚀 部署指南
 
-## 第一步：创建 GitHub 仓库
+> **安全红线**：本仓库因托管 GitHub Pages（免费计划）而为公开（Public）仓库。**严禁**在文档、代码、配置或提交记录中写入任何真实 `LONGPORT_APP_KEY`、`LONGPORT_APP_SECRET`、`LONGPORT_ACCESS_TOKEN`、`FEISHU_WEBHOOK` 或 `ARCHIVE_REPO_TOKEN`。所有凭据必须仅通过 GitHub Actions Secrets 注入。
 
-1. 打开 https://github.com/new
-2. 仓库名：`stock-dashboards`
-3. 可见性：**私有** (Private) - 保护 API Key
-4. 不要初始化 README/.gitignore
-5. 点击 "Create repository"
+## 第一步：配置 GitHub Secrets
 
-## 第二步：推送代码
+进入仓库 → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**：
 
-在终端执行：
+| Name | 示例占位（请替换为真实值） | 说明 |
+|------|----------------------------|------|
+| `LONGPORT_APP_KEY` | `<your_longport_app_key>` | 长桥 OpenAPI App Key |
+| `LONGPORT_APP_SECRET` | `<your_longport_app_secret>` | 长桥 OpenAPI App Secret |
+| `LONGPORT_ACCESS_TOKEN` | `<your_longport_access_token>` | 长桥 OpenAPI Access Token（90 天有效期） |
+| `FEISHU_WEBHOOK` | `https://open.feishu.cn/open-apis/bot/v2/hook/<your_webhook_token>` | 飞书自定义群机器人 Webhook |
+| `ARCHIVE_REPO_TOKEN` | `<optional_fine_grained_pat>` | 可选：仅授权 `SuperAvenger/ops-data-archive` Contents Read/Write 的细粒度 PAT，用于集中月度归档 |
 
-```bash
-cd /home/venger/projects/stock-dashboards
+> 注意：AI 资讯日报已独立由 `SuperAvenger/ai-news-daily` 仓库负责，本仓库**不需要**配置 `DEEPSEEK_API_KEY`。
 
-# 重命名分支为 main
-git branch -M main
+## 第二步：启用 GitHub Actions 与 Pages
 
-# 添加远程仓库 (替换为你的用户名)
-git remote add origin https://github.com/SuperAvenger/stock-dashboards.git
+1. 进入仓库 → **Settings** → **Pages** → Source 选择 **GitHub Actions**。
+2. 进入 **Actions** 标签页，确认 **Daily Stock Dashboards** 工作流为启用状态。
+3. 需要手工触发全量快照时，可在 **Run workflow** 中勾选 `push_full_snapshot`。
 
-# 推送代码
-git push -u origin main
-```
-
-## 第三步：配置 GitHub Secrets
-
-1. 进入仓库 → **Settings** → **Secrets and variables** → **Actions**
-2. 点击 "New repository secret"
-3. 添加以下 3 个 Secrets：
-
-| Name | Value | 来源 |
-|------|-------|------|
-| `LONGPORT_APP_KEY` | `58ab63ae82794fe7bdcf4320718d6147` | `/home/venger/.openclaw/workspace/alibaba_monitor/config/longbridge.conf` |
-| `LONGPORT_ACCESS_TOKEN` | `m_eyJhbGci...` (完整 Token) | 同上 |
-| `FEISHU_WEBHOOK` | `https://open.feishu.cn/open-apis/bot/v2/hook/xxxxx` | 飞书机器人 |
-
-## 第四步：启用 GitHub Actions
-
-1. 进入仓库 → **Actions** 标签页
-2. 点击 "I understand my workflows, go ahead and enable them"
-3. 点击左侧 "Daily Stock Dashboards"
-4. 点击 "Run workflow" 手动测试一次
-
-## 第五步：启用 GitHub Pages
-
-1. 进入仓库 → **Settings** → **Pages**
-2. Source 选择 **GitHub Actions**
-3. 等待第一次运行完成后，页面会自动发布
-
-## 第六步：获取飞书 Webhook
-
-1. 打开飞书 → 选择一个群或私聊机器人
-2. 右上角 "..." → 添加机器人
-3. 选择 "自定义机器人"
-4. 复制 Webhook 地址（形如 `https://open.feishu.cn/open-apis/bot/v2/hook/xxxxx`）
-
-## 测试运行
-
-推送代码后，手动触发一次 Workflow：
-
-```bash
-# 或者在 GitHub UI 上点 "Run workflow"
-```
-
-等待 2-3 分钟，检查：
-- ✅ Actions 页面显示绿色成功
-- ✅ 飞书收到推送消息
-- ✅ GitHub Pages 可访问看板
-
-## 访问在线看板
+## 在线看板地址
 
 - 🇭🇰 港股：`https://SuperAvenger.github.io/stock-dashboards/hk-dashboard.html`
 - 🇺🇸 美股：`https://SuperAvenger.github.io/stock-dashboards/us-dashboard.html`
 
 ---
 
-## ⚠️ Token 过期提醒
+## ⚠️ Token 过期与轮换提醒
 
-长桥 Access Token 有效期约 90 天，下次过期时间：**2026-04-01**
+长桥 `LONGPORT_ACCESS_TOKEN` 有效期约 90 天。到期前提前 7 天需：
 
-到期前需要：
-1. 重新生成长桥 Token
-2. 更新 GitHub Secrets 中的 `LONGPORT_ACCESS_TOKEN`
-3. 重新运行 Workflow
-
-建议：在日历中设置提醒，提前 7 天更新。
+1. 在长桥开发者后台重新生成 Access Token。
+2. 更新 GitHub Secrets 中的 `LONGPORT_ACCESS_TOKEN`（及必要的 App Key/Secret）。
+3. 观察下一次工作日定时运行结果，确认看板与飞书推送正常。

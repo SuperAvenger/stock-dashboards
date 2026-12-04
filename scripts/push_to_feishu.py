@@ -266,7 +266,20 @@ def push_to_feishu(hk_data, us_data, prev_state):
     if total_changed == 0:
         save_state(new_state)
         print(f"📊 无变化（港股 {len(hk_stocks)} 只、美股 {len(us_stocks)} 只均无信号变化），跳过推送")
-        return
+        return {
+            "schema_version": "1.0",
+            "channel": "feishu",
+            "attempted": False,
+            "delivered": False,
+            "http_status": None,
+            "business_code": None,
+            "force_full_snapshot": force_full_snapshot,
+            "hk_changed_count": 0,
+            "us_changed_count": 0,
+            "expired_skipped_count": total_expired,
+            "sent_symbols": [],
+            "error_summary": None,
+        }
 
     print(f"📊 检测到变化：港股 {len(hk_changed)} 只 | 美股 {len(us_changed)} 只")
 
@@ -340,6 +353,30 @@ def push_to_feishu(hk_data, us_data, prev_state):
     new_state['last_push'] = datetime.now().isoformat()
     save_state(new_state)
     print("✅ 飞书确认推送成功！")
+    return {
+        "schema_version": "1.0",
+        "channel": "feishu",
+        "attempted": True,
+        "delivered": True,
+        "http_status": getattr(resp, 'status_code', 200),
+        "business_code": code,
+        "force_full_snapshot": force_full_snapshot,
+        "hk_changed_count": len(hk_changed),
+        "us_changed_count": len(us_changed),
+        "expired_skipped_count": total_expired,
+        "sent_symbols": [s.get('symbol') for s in hk_changed + us_changed if isinstance(s, dict)],
+        "error_summary": None,
+    }
+
+
+def save_delivery_summary(summary):
+    """Persist non-sensitive delivery summary outside public Pages output."""
+    if not isinstance(summary, dict):
+        return
+    default_path = SCRIPT_DIR.parent / 'archive_staging' / 'delivery-summary.json'
+    target = Path(os.environ.get('DELIVERY_SUMMARY_FILE', default_path))
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding='utf-8')
 
 
 def main():
@@ -354,7 +391,8 @@ def main():
     print(f"🇺🇸 美股数据：{len(us_data.get('stocks', []))} 只")
     print(f"📋 历史状态：{'有' if prev_state else '无（首次推送）'}")
 
-    push_to_feishu(hk_data, us_data, prev_state)
+    summary = push_to_feishu(hk_data, us_data, prev_state)
+    save_delivery_summary(summary)
 
 
 if __name__ == '__main__':
