@@ -35,6 +35,7 @@ SCRIPT_DIR = Path(__file__).parent
 sys.path.insert(0, str(SCRIPT_DIR))
 
 from factor_engine_us import USStockFactorEngine, US_STOCKS
+from stock_config import resolve_archive_dir, resolve_output_dir
 
 def generate_html(stocks_data, update_time):
     """生成 HTML 看板"""
@@ -652,15 +653,10 @@ def main():
     
     html_content = generate_html(stocks_data, update_time)
     
-    # 动态输出路径：GitHub Actions 输出到 ./output/，本地保持原路径
-    if os.environ.get('GITHUB_ACTIONS'):
-        output_dir = Path(__file__).parent.parent / 'output'
-        output_dir.mkdir(exist_ok=True)
-        output_path = output_dir / 'us-dashboard.html'
-        json_path = output_dir / 'us-data.json'
-    else:
-        output_path = '/home/venger/projects/us_stocks_monitor/美股监控看板.html'
-        json_path = '/home/venger/projects/us_stocks_monitor/dashboard_data.json'
+    # 统一输出路径（可通过 OUTPUT_DIR 覆盖，默认 <repo>/output）
+    output_dir = resolve_output_dir()
+    output_path = output_dir / 'us-dashboard.html'
+    json_path = output_dir / 'us-data.json'
     
     with open(output_path, 'w', encoding='utf-8') as f:
         f.write(html_content)
@@ -675,14 +671,14 @@ def main():
         json.dump(stocks_serializable, f, indent=2, ensure_ascii=False)
     print(f"   数据已保存：{json_path}")
     
-    # 归档到 data_archive (按日期，仅本地环境)
-    if not os.environ.get('GITHUB_ACTIONS'):
-        archive_dir = Path('/home/venger/projects/us_stocks_monitor/data_archive')
-        archive_dir.mkdir(exist_ok=True)
-        month_dir = archive_dir / datetime.now().strftime('%Y-%m')
-        month_dir.mkdir(exist_ok=True)
-        
-        archive_path = month_dir / f"{datetime.now().strftime('%Y-%m-%d')}_us.json"
+    # 可选本地非覆盖月度归档（仅在显式配置 ARCHIVE_DIR 时启用）
+    archive_dir = resolve_archive_dir()
+    if archive_dir is not None:
+        now = datetime.now()
+        month_dir = archive_dir / now.strftime('%Y-%m')
+        month_dir.mkdir(parents=True, exist_ok=True)
+        run_tag = os.environ.get('GITHUB_RUN_ID') or now.strftime('%H%M%S')
+        archive_path = month_dir / f"{now.strftime('%Y-%m-%d')}_{run_tag}_us.json"
         with open(archive_path, 'w', encoding='utf-8') as f:
             json.dump(stocks_serializable, f, indent=2, ensure_ascii=False)
         print(f"   已归档：{archive_path}")

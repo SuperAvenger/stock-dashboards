@@ -25,6 +25,7 @@ SCRIPT_DIR = Path(__file__).parent
 sys.path.insert(0, str(SCRIPT_DIR))
 
 from longport_simple_client import get_kline
+from stock_config import load_us_stocks
 
 # 尝试导入 yfinance (备选数据源)
 try:
@@ -35,14 +36,7 @@ except ImportError:
     print("⚠️ yfinance 未安装，美股基本面数据将显示为暂无数据")
 
 # ============ 配置 ============
-US_STOCKS = {
-    'NVDA.US': '英伟达 (AI 芯片)',
-    'TSM.US': '台积电 (半导体)',
-    'CRCL.US': 'Circle (稳定币)',
-    'TSLA.US': '特斯拉 (电动车)',
-    'GOOGL.US': '谷歌 (互联网)',
-    'BABA.US': '阿里巴巴 (电商)',
-}
+US_STOCKS = load_us_stocks()
 
 # 因子权重 (基于书中框架 + 美股特点)
 FACTOR_WEIGHTS = {
