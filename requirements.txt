@@ -5,3 +5,4 @@ longport
 beautifulsoup4
 lxml
 yfinance
+feedparser

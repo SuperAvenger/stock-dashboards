@@ -1,0 +1,325 @@
+{
+  "schema_version": "4.0",
+  "methodology_note": "华尔街买方/卖方投研框架（对标 Goldman Sachs / Morgan Stanley / Bernstein + FinRobot + TradingAgents）：采用动态估值倍数锚 + 华尔街一致目标价 + 技术支撑位三锚联动，输出实时击球区、合理中枢、止盈观察区与盈亏比，并绑定核心 KPI 与证伪红线（Kill-Switch）。manual_entry_zone / manual_trim_zone 默认为 null 表示全自动计算，填入 [低, 高] 即可覆盖。",
+  "assets": {
+    "09988.HK": {
+      "name": "阿里巴巴",
+      "market": "hk",
+      "regime": "mature_tech",
+      "role_in_portfolio": "中国云计算 + AI 基础设施 + 电商现金流平台",
+      "yf_symbol": "9988.HK",
+      "adr_ratio": 1.0,
+      "valuation_anchor": {
+        "method": "forward_pe",
+        "bear_multiple": 8.5,
+        "base_multiple": 13.0,
+        "bull_multiple": 17.0,
+        "anchor_label": "Forward PE (8.5x-17x) + 一致目标价",
+        "manual_entry_zone": null,
+        "manual_trim_zone": null
+      },
+      "core_thesis": "阿里云 AI 算力与通义千问商业化重估引擎叠加高股东回报（回购+分红），核心看云增速能否持续抵消电商竞争。",
+      "key_kpis": [
+        "阿里云营收与 AI 相关产品三位数/高双位数增速",
+        "淘天集团 CMR（客户管理收入）增速与利润率企稳",
+        "年度股票回购净缩股比例及自由现金流转正节奏"
+      ],
+      "thesis_breakers": [
+        "阿里云同比增速跌破 10% 或 AI 资本开支回报率持续恶化",
+        "淘天核心电商 EBITA 连续两季同比下滑超 15%"
+      ],
+      "news_queries": {
+        "eqn": ["Alibaba", "阿里巴巴", "BABA"],
+        "rss": ["Alibaba Cloud AI 9988", "阿里巴巴 阿里云 通义千问"]
+      }
+    },
+    "00700.HK": {
+      "name": "腾讯控股",
+      "market": "hk",
+      "regime": "mature_tech",
+      "role_in_portfolio": "中国互联网护城河之王 + 微信生态 AI 变现",
+      "yf_symbol": "0700.HK",
+      "adr_ratio": 1.0,
+      "valuation_anchor": {
+        "method": "forward_pe",
+        "bear_multiple": 11.0,
+        "base_multiple": 16.0,
+        "bull_multiple": 21.0,
+        "anchor_label": "Forward PE (11x-21x) + 一致目标价",
+        "manual_entry_zone": null,
+        "manual_trim_zone": null
+      },
+      "core_thesis": "微信生态+视频号广告由 AI 精准推荐驱动毛利率持续扩张，叠加长青游戏现金牛与千亿级回购托底，攻守兼备。",
+      "key_kpis": [
+        "广告业务（视频号+AI 投放）营收增速与毛利率（55%+）",
+        "本土及国际旗舰游戏流水同比增速",
+        "季度回购执行金额与大股东 Prosus 减持消化节奏"
+      ],
+      "thesis_breakers": [
+        "广告业务增速骤降至个位数且整体毛利率跌破 50%",
+        "大幅缩减年度回购与分红承诺"
+      ],
+      "news_queries": {
+        "eqn": ["Tencent", "腾讯"],
+        "rss": ["Tencent 0700 AI WeChat", "腾讯 混元 财报 回购"]
+      }
+    },
+    "00100.HK": {
+      "name": "MiniMax (稀宇集团)",
+      "market": "hk",
+      "regime": "ai_growth_18c",
+      "role_in_portfolio": "港股 18C 多模态与海外 AI 原生应用领跑者",
+      "yf_symbol": "0100.HK",
+      "adr_ratio": 1.0,
+      "ipo_price": 165.0,
+      "ipo_date": "2026-01-09",
+      "lockup_note": "关注 2027-01 上市满 12 个月控股/基石解禁窗口波动",
+      "valuation_anchor": {
+        "method": "ev_sales_and_ipo",
+        "bear_multiple": 25.0,
+        "base_multiple": 55.0,
+        "bull_multiple": 85.0,
+        "anchor_label": "FX校准 PS (25x-85x) + IPO 发行价 165 HKD 锚",
+        "manual_entry_zone": null,
+        "manual_trim_zone": null
+      },
+      "core_thesis": "以海螺 AI（视频/多模态）与 Talkie/星野打开 C 端海外付费 ARR，核心看 200%+ 营收高增长能否带动毛利率爬坡与亏损收敛。",
+      "key_kpis": [
+        "营收同比增速（维持 >150%）与海外 C 端付费 ARR 留存",
+        "毛利率爬坡趋势（当前 ~22.5%，目标向 35%+ 演进）",
+        "净现金储备与算力研发现金跑道（>24 个月安全线）"
+      ],
+      "thesis_breakers": [
+        "营收同比增速骤降至 60% 以下或海外核心应用付费率下滑",
+        "价格战导致毛利率跌破 15% 且现金跑道缩至 18 个月以内"
+      ],
+      "news_queries": {
+        "eqn": ["MiniMax", "稀宇"],
+        "rss": ["MiniMax 0100.HK 海螺AI", "MiniMax AI model revenue HKEX"]
+      }
+    },
+    "02513.HK": {
+      "name": "智谱 (智谱华章)",
+      "market": "hk",
+      "regime": "ai_growth_18c",
+      "role_in_portfolio": "港股 18C 全球 AGI 基座模型第一股（Z.AI）",
+      "yf_symbol": "2513.HK",
+      "adr_ratio": 1.0,
+      "ipo_price": 116.2,
+      "ipo_date": "2026-01-08",
+      "lockup_note": "关注 2027-01 上市满 12 个月解禁窗口与高估值消化",
+      "valuation_anchor": {
+        "method": "ev_sales_and_ipo",
+        "bear_multiple": 50.0,
+        "base_multiple": 95.0,
+        "bull_multiple": 150.0,
+        "anchor_label": "FX校准 PS (50x-150x) + IPO 发行价 116.2 HKD 锚",
+        "manual_entry_zone": null,
+        "manual_trim_zone": null
+      },
+      "core_thesis": "GLM 基座大模型与 Z.AI 政企/开发者 MaaS 平台构筑稀缺性，营收近 400% 爆发增长，但百倍 PS 对增长兑现与解禁承接要求极高。",
+      "key_kpis": [
+        "政企私有化部署与 Z.AI API 调用量/收入增速（维持 >150%）",
+        "毛利率（当前 ~30.4%）与经营现金流亏损收窄幅度",
+        "旗舰 GLM 模型在代码/Agent 榜单的第一梯队竞争力"
+      ],
+      "thesis_breakers": [
+        "基座模型代际掉队或大客户续约率显著下滑",
+        "上市周年大额解禁叠加高 PS 估值回调，跌破关键支撑位"
+      ],
+      "news_queries": {
+        "eqn": ["Z.AI", "Zhipu", "智谱"],
+        "rss": ["智谱 02513.HK GLM", "Zhipu AI Z.AI HKEX"]
+      }
+    },
+    "NVDA.US": {
+      "name": "英伟达 (AI 算力)",
+      "market": "us",
+      "regime": "mature_tech",
+      "role_in_portfolio": "全球 AI 算力基础设施绝对霸主（芯片+CUDA+网络）",
+      "yf_symbol": "NVDA",
+      "adr_ratio": 1.0,
+      "valuation_anchor": {
+        "method": "forward_pe",
+        "bear_multiple": 12.0,
+        "base_multiple": 18.0,
+        "bull_multiple": 25.0,
+        "anchor_label": "Forward PE (12x-25x) + 58位分析师共识",
+        "manual_entry_zone": null,
+        "manual_trim_zone": null
+      },
+      "core_thesis": "以全栈算力平台（GPU + NVLink + 软件生态）统治全球训练与推理集群，超高毛利率（75%）与自由现金流提供极强估值安全垫。",
+      "key_kpis": [
+        "数据中心营收同比/环比增速及下一代架构（Rubin/Blackwell）产能爬坡",
+        "整体毛利率是否稳守 70%+ 护城河防线",
+        "北美四大云厂商（Hyperscaler）年度 AI CapEx 资本开支指引"
+      ],
+      "thesis_breakers": [
+        "头部云厂商集体下调 AI CapEx 且自研 ASIC 显著侵蚀高端份额",
+        "综合毛利率连续两季跌破 65% 或出口管制触发大规模减值"
+      ],
+      "news_queries": {
+        "eqn": ["NVDA", "Nvidia", "英伟达"],
+        "rss": ["NVIDIA NVDA AI data center earnings", "英伟达 算力 财报"]
+      }
+    },
+    "TSM.US": {
+      "name": "台积电 (晶圆代工)",
+      "market": "us",
+      "regime": "mature_tech",
+      "role_in_portfolio": "全球先进制程（3nm/2nm）与 CoWoS 封装唯一垄断者",
+      "yf_symbol": "TSM",
+      "adr_ratio": 5.0,
+      "valuation_anchor": {
+        "method": "forward_pe",
+        "bear_multiple": 14.0,
+        "base_multiple": 21.0,
+        "bull_multiple": 28.0,
+        "anchor_label": "Forward PE (14x-28x) + ADR 1:5 汇率校准",
+        "manual_entry_zone": null,
+        "manual_trim_zone": null
+      },
+      "core_thesis": "无论 NVDA、AMD、博通还是谷歌 TPU/苹果胜出，全部依赖台积电 2nm/3nm 与 CoWoS 封装，是 AI 军备竞赛确定性最高的卖水人。",
+      "key_kpis": [
+        "月度营收同比增速与 AI 加速器收入占比",
+        "2nm/3nm 先进制程良率、涨价幅度及 CoWoS 封装扩产进度",
+        "综合毛利率（目标 55%-65%）与美国/日本海外晶圆厂摊薄可控度"
+      ],
+      "thesis_breakers": [
+        "地缘政治突发升级导致估值折价显著扩大",
+        "先进制程资本开支转入产能过剩或毛利率跌破 50%"
+      ],
+      "news_queries": {
+        "eqn": ["TSMC", "TSM", "台积电"],
+        "rss": ["TSMC TSM 2nm CoWoS AI", "台积电 营收 CoWoS"]
+      }
+    },
+    "GOOGL.US": {
+      "name": "谷歌 (全栈 AI)",
+      "market": "us",
+      "regime": "mature_tech",
+      "role_in_portfolio": "唯一打通自研芯片 TPU + Gemini 模型 + 云 + 搜索分发的巨头",
+      "yf_symbol": "GOOGL",
+      "adr_ratio": 1.0,
+      "valuation_anchor": {
+        "method": "forward_pe",
+        "bear_multiple": 16.0,
+        "base_multiple": 22.0,
+        "bull_multiple": 28.0,
+        "anchor_label": "Forward PE (16x-28x) + 54位分析师共识",
+        "manual_entry_zone": null,
+        "manual_trim_zone": null
+      },
+      "core_thesis": "自研 TPU 带来业内最低推理成本，Google Cloud 与 Gemini 企业订阅加速变现，搜索广告 AI 化韧性是核心重估催化剂。",
+      "key_kpis": [
+        "Google Cloud 营收增速（>30%）与营业利润率扩张",
+        "搜索广告收入增速与 AI Overviews 商业化转化率",
+        "CapEx 资本开支强度与自由现金流平衡（关注当前 FCF 波动）"
+      ],
+      "thesis_breakers": [
+        "搜索核心份额被 AI 竞品实质侵蚀导致广告同比负增长",
+        "美欧反垄断强制分拆核心业务（如 Chrome/Android）落地"
+      ],
+      "news_queries": {
+        "eqn": ["Google", "GOOGL", "Gemini", "Alphabet"],
+        "rss": ["Alphabet GOOGL Google Cloud Gemini", "谷歌 Gemini 云业务"]
+      }
+    },
+    "AMD.US": {
+      "name": "AMD (AI 芯片)",
+      "market": "us",
+      "regime": "mature_tech",
+      "role_in_portfolio": "AI GPU 核心第二供应商 + 服务器 CPU 份额收割者",
+      "yf_symbol": "AMD",
+      "adr_ratio": 1.0,
+      "valuation_anchor": {
+        "method": "forward_pe",
+        "bear_multiple": 20.0,
+        "base_multiple": 30.0,
+        "bull_multiple": 42.0,
+        "anchor_label": "Forward PE (20x-42x) + 49位分析师共识",
+        "manual_entry_zone": null,
+        "manual_trim_zone": null
+      },
+      "core_thesis": "受益于云厂商去单一供应商化，MI 系列 AI GPU 与 EPYC 数据中心 CPU 双轮驱动盈利弹性爆发（Forward PE 仅 25x vs 静态 96x）。",
+      "key_kpis": [
+        "数据中心 AI GPU（MI 系列）季度实际出货与全年指引上修",
+        "EPYC 服务器 CPU 市占率与数据中心分部营业利润率",
+        "ROCm 软件栈在大客户推理/训练集群中的真实采用率"
+      ],
+      "thesis_breakers": [
+        "AI GPU 全年指引下修或头部云客户砍单转向自研芯片",
+        "数据中心营收环比停滞且整体毛利率跌破 50%"
+      ],
+      "news_queries": {
+        "eqn": ["AMD", "MI350", "MI400"],
+        "rss": ["AMD AI GPU Instinct data center earnings", "AMD 数据中心 AI 芯片"]
+      }
+    },
+    "GLW.US": {
+      "name": "康宁 (AI 光纤基建)",
+      "market": "us",
+      "regime": "mature_tech",
+      "role_in_portfolio": "AI 数据中心 Scale-Up 光纤互联核心卖水人",
+      "yf_symbol": "GLW",
+      "adr_ratio": 1.0,
+      "valuation_anchor": {
+        "method": "forward_pe",
+        "bear_multiple": 20.0,
+        "base_multiple": 29.0,
+        "bull_multiple": 38.0,
+        "anchor_label": "Forward PE (20x-38x) + AI光通信盈利弹性",
+        "manual_entry_zone": null,
+        "manual_trim_zone": null
+      },
+      "core_thesis": "铜退光进趋势下每个 GPU 集群光纤密度成倍放大，已锁定 NVIDIA 与 Meta（最高 $60 亿）等多年大单，光通信业务成为高利润增长主引擎。",
+      "key_kpis": [
+        "光通信（Optical Communications）企业网分部营收增速（>35%）与净利增速",
+        "NVIDIA / Meta / Hyperscaler 多年光纤供货协议交付与北美扩产进度",
+        "整体营业利润率向 20%+ 迈进及自由现金流改善"
+      ],
+      "thesis_breakers": [
+        "光通信企业网营收增速跌破 15% 或大客户延迟数据中心机房交付",
+        "高资本开支/股权稀释压制 EPS 兑现或传统显示业务大幅拖累利润"
+      ],
+      "news_queries": {
+        "eqn": ["Corning", "GLW", "康宁"],
+        "rss": ["Corning GLW optical fiber AI data center", "康宁 光纤 数据中心 NVIDIA Meta"]
+      }
+    },
+    "ANT.US": {
+      "name": "Anthropic (大模型龙头)",
+      "market": "us",
+      "regime": "ai_ipo",
+      "role_in_portfolio": "纳斯达克次新股·企业级与编程 AI 模型领军者",
+      "yf_symbol": "ANT",
+      "adr_ratio": 1.0,
+      "ipo_price": 83.0,
+      "ipo_date": "2026-11-19",
+      "lockup_note": "2026-11-19 纳斯达克上市（发行价 $83），关注纳斯达克 100 纳入被动买盘与 2027-05 180 天解禁期",
+      "valuation_anchor": {
+        "method": "ev_sales_and_ipo",
+        "bear_multiple": 28.0,
+        "base_multiple": 45.0,
+        "bull_multiple": 65.0,
+        "anchor_label": "PS (28x-65x) + IPO 发行价 $83 & 17位分析师目标",
+        "manual_entry_zone": null,
+        "manual_trim_zone": null
+      },
+      "core_thesis": "Claude 在企业级 API 与 AI 编程（Claude Code）占据绝对心智与商业化高地，年化营收超 $350 亿（同比 11 倍+）且账面现金超 $1300 亿，短期看次新股估值消化与上市后首份财报兑现。",
+      "key_kpis": [
+        "上市后首份季报 ARR / 企业级 API 收入增速与净留存率（NDR）",
+        "算力推理毛利率提升节奏（当前 ~22.3%，目标 40%+）",
+        "纳斯达克 100 快速纳入资金流及 2027-05 IPO 锁定期到期影响"
+      ],
+      "thesis_breakers": [
+        "股价有效跌破 IPO 发行价 $83 且首份公开季报增速显著低于预期",
+        "算力成本失控导致毛利率下滑或核心企业客户大规模转向竞品"
+      ],
+      "news_queries": {
+        "eqn": ["Anthropic", "Claude"],
+        "rss": ["Anthropic ANT stock Nasdaq Claude", "Anthropic 上市 Claude 财报"]
+      }
+    }
+  }
+}

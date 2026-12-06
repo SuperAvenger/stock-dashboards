@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PROJECT_NAME = "stock-dashboards"
-SCHEDULED_CRON = "30 0,9 * * 1-5"
+SCHEDULED_CRON = "0 8 * * 1-5"
 SAFE_DELIVERY_KEYS = (
     "schema_version",
     "channel",
@@ -83,13 +83,29 @@ def build_archive_bundle(
 
     files_sha256: Dict[str, str] = {}
     markets: Dict[str, Any] = {}
-    for fname, market_key in (("hk-data.json", "hk"), ("us-data.json", "us"), ("push-state.json", None)):
+    for fname, market_key in (
+        ("hk-data.json", "hk"),
+        ("us-data.json", "us"),
+        ("private-data.json", "private"),
+        ("push-state.json", None),
+    ):
         src = out_dir / fname
         if src.exists():
             dst = run_dir / fname
             shutil.copy2(src, dst)
             files_sha256[fname] = _sha256_file(dst)
-            if market_key:
+            if market_key == "private":
+                try:
+                    parsed = json.loads(dst.read_text(encoding="utf-8"))
+                    comps = parsed.get("companies", [])
+                    markets["private"] = {
+                        "company_count": len(comps) if isinstance(comps, list) else 0,
+                        "update_time": parsed.get("update_time"),
+                        "file": fname,
+                    }
+                except Exception:
+                    markets["private"] = {"file": fname}
+            elif market_key:
                 try:
                     parsed = json.loads(dst.read_text(encoding="utf-8"))
                     stocks = parsed.get("stocks", [])

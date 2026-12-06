@@ -1,0 +1,38 @@
+{
+  "schema_version": "4.0",
+  "companies": [
+    {
+      "id": "OPENAI",
+      "name": "OpenAI",
+      "status": "未上市（Private · 保密 S-1 推进中）",
+      "target_ipo_window": "预计 2027 年",
+      "valuation_anchor": {
+        "official_round": "Series G (2026-03) $852B（SoftBank / Microsoft / NVIDIA 领投）",
+        "secondary_range_usd_b": [987, 1250],
+        "anchor_summary": "官方估值 $852B ｜ 一级/二级市场参考 $987B–$1.25T"
+      },
+      "core_thesis": "全球 C 端 AI 超级入口（ChatGPT）与前沿模型风向标；虽尚未上市，但其资本开支、定价策略与模型迭代直接左右组合内全部 10 只上市股的估值中枢。",
+      "key_kpis": [
+        "SEC 保密 S-1 进展与 2027 IPO 路线图/估值锚变化",
+        "年化经常性收入（ARR）增长、付费企业席位与算力消耗比",
+        "下一代旗舰模型/Agent 产品发布节奏与算力集群（Stargate 等）订单"
+      ],
+      "thesis_breakers": [
+        "IPO 显著推迟或私募二级市场估值折价回落至 $852B 以下",
+        "核心高管/研究团队持续流失或重大监管诉讼限制商业化"
+      ],
+      "portfolio_spillover": {
+        "capex_infra_bullish": ["NVDA.US", "TSM.US", "AMD.US", "GLW.US"],
+        "model_competition_watch": ["ANT.US", "GOOGL.US", "00100.HK", "02513.HK"],
+        "cloud_ecosystem_watch": ["09988.HK", "00700.HK"]
+      },
+      "news_queries": {
+        "eqn": ["OpenAI", "Sam Altman", "ChatGPT"],
+        "rss": ["OpenAI IPO S-1 valuation", "OpenAI ChatGPT model Stargate"]
+      },
+      "official_rss": [
+        "https://openai.com/blog/rss.xml"
+      ]
+    }
+  ]
+}
