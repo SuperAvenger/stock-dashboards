@@ -2,26 +2,26 @@
   "hk_stocks": {
     "09988.HK": "阿里巴巴",
     "00700.HK": "腾讯控股",
-    "03690.HK": "美团",
-    "01810.HK": "小米集团",
-    "09961.HK": "携程",
-    "01024.HK": "快手",
-    "09618.HK": "京东",
-    "09999.HK": "网易",
-    "00981.HK": "中芯国际"
+    "00100.HK": "MiniMax (稀宇集团)",
+    "02513.HK": "智谱 (智谱华章)"
   },
   "us_stocks": {
-    "NVDA.US": "英伟达 (AI 芯片)",
-    "TSM.US": "台积电 (半导体)",
-    "CRCL.US": "Circle (稳定币)",
-    "TSLA.US": "特斯拉 (电动车)",
-    "GOOGL.US": "谷歌 (互联网)",
-    "BABA.US": "阿里巴巴 (电商)"
+    "NVDA.US": "英伟达 (AI 算力)",
+    "TSM.US": "台积电 (晶圆代工)",
+    "GOOGL.US": "谷歌 (全栈 AI)",
+    "AMD.US": "AMD (AI 芯片)",
+    "GLW.US": "康宁 (AI 光纤基建)",
+    "ANT.US": "Anthropic (大模型龙头)"
+  },
+  "private_watchlist": {
+    "OPENAI": "OpenAI (未上市·预计2027 IPO)"
   },
   "settings": {
     "fast_ma": 10,
     "slow_ma": 30,
     "rsi_period": 14,
-    "max_history_days": 200
+    "max_history_days": 200,
+    "schedule_timezone": "Asia/Shanghai",
+    "daily_push_time": "16:00"
   }
 }

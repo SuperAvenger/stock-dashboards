@@ -2,15 +2,15 @@ name: Daily Stock Dashboards
 
 on:
   schedule:
-    # 周一至周五，每天 8:30 + 17:30 北京时间 (UTC 0:30 + 9:30)
-    - cron: '30 0,9 * * 1-5'
+    # 周一至周五，A 股/港股收盘后每天 16:00 北京时间 (UTC 08:00) 推送一次
+    - cron: '0 8 * * 1-5'
   workflow_dispatch:
     inputs:
       push_full_snapshot:
-        description: Send a full snapshot of tracked stocks to Feishu
+        description: Send full 10+1 institutional research brief to Feishu
         required: false
         type: boolean
-        default: false
+        default: true
   pull_request:
     paths:
       - '.github/workflows/daily-dashboards.yml'
@@ -65,10 +65,13 @@ jobs:
           except Exception:
               state_file.write_text('{"hk":{},"us":{}}', encoding="utf-8")
           PY
-          echo "📋 已恢复推送状态:"
-          cat output/push-state.json | python3 -c "import sys,json; d=json.load(sys.stdin); print(f'  港股: {len(d.get(\"hk\",{}))} 只 | 美股: {len(d.get(\"us\",{}))} 只')"
+          echo "📋 已恢复上次推送状态"
 
-      - name: Generate HK Dashboard (Pro Version)
+      - name: Build Private AI Radar (OpenAI)
+        if: github.event_name != 'pull_request'
+        run: python scripts/private_tracker.py
+
+      - name: Generate HK Dashboard (v4 Wall Street Engine)
         if: github.event_name != 'pull_request'
         env:
           LONGPORT_APP_KEY: ${{ secrets.LONGPORT_APP_KEY }}
@@ -76,7 +79,7 @@ jobs:
           LONGPORT_ACCESS_TOKEN: ${{ secrets.LONGPORT_ACCESS_TOKEN }}
         run: python scripts/dashboard_static_generator.py
 
-      - name: Generate US Dashboard (Pro Version)
+      - name: Generate US Dashboard (v4 Wall Street Engine)
         if: github.event_name != 'pull_request'
         env:
           LONGPORT_APP_KEY: ${{ secrets.LONGPORT_APP_KEY }}
@@ -84,11 +87,11 @@ jobs:
           LONGPORT_ACCESS_TOKEN: ${{ secrets.LONGPORT_ACCESS_TOKEN }}
         run: python scripts/dashboard_generator_us.py
 
-      - name: Push to Feishu (smart dedup)
+      - name: Push Daily 16:00 Research Brief to Feishu
         if: github.event_name != 'pull_request'
         env:
           FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
-          PUSH_FULL_SNAPSHOT: ${{ github.event.inputs.push_full_snapshot || 'false' }}
+          PUSH_FULL_SNAPSHOT: ${{ github.event.inputs.push_full_snapshot || 'true' }}
         run: python scripts/push_to_feishu.py
 
       - name: Build append-only monthly archive bundle

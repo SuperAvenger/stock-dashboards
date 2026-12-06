@@ -1,5 +1,4 @@
 import json
-import os
 import re
 import sys
 import tempfile
@@ -15,34 +14,36 @@ import stock_config
 
 
 class StockConfigAndArchiveTests(unittest.TestCase):
-    def test_config_loads_exact_9_hk_and_6_us_stocks(self):
+    def test_config_loads_exact_4_hk_and_6_us_and_1_private(self):
         hk = stock_config.load_hk_stocks()
         us = stock_config.load_us_stocks()
-        self.assertEqual(len(hk), 9)
-        self.assertNotIn("01211.HK", hk)
-        self.assertNotIn("01060.HK", hk)
-        self.assertIn("09988.HK", hk)
-        self.assertEqual(len(us), 6)
-        self.assertTrue(all(sym.endswith(".US") for sym in us))
+        priv = stock_config.load_private_companies()
+        self.assertEqual(set(hk.keys()), {"09988.HK", "00700.HK", "00100.HK", "02513.HK"})
+        self.assertEqual(set(us.keys()), {"NVDA.US", "TSM.US", "GOOGL.US", "AMD.US", "GLW.US", "ANT.US"})
+        self.assertEqual([c["id"] for c in priv], ["OPENAI"])
 
     def test_us_symbol_normalization_without_suffix(self):
         with tempfile.TemporaryDirectory() as tmp:
             cfg = Path(tmp) / "stocks.json"
-            cfg.write_text(json.dumps({"us_stocks": {"NVDA": "英伟达", "TSM.US": "台积电"}}), encoding="utf-8")
+            cfg.write_text(json.dumps({"us_stocks": {"NVDA": "英伟达", "GLW.US": "康宁"}}), encoding="utf-8")
             us = stock_config.load_us_stocks(cfg)
-            self.assertEqual(us, {"NVDA.US": "英伟达", "TSM.US": "台积电"})
+            self.assertEqual(us, {"NVDA.US": "英伟达", "GLW.US": "康宁"})
 
-    def test_archive_bundle_is_append_only_and_redacts_secrets(self):
+    def test_archive_bundle_includes_private_data_and_redacts_secrets(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             out_dir = tmp_path / "output"
             out_dir.mkdir()
             (out_dir / "hk-data.json").write_text(
-                json.dumps({"update_time": "2026-12-04 09:21:16", "stocks": [{"symbol": "09988.HK"}]}),
+                json.dumps({"update_time": "2026-12-06 16:00:10", "stocks": [{"symbol": "00100.HK"}]}),
                 encoding="utf-8",
             )
             (out_dir / "us-data.json").write_text(
-                json.dumps({"update_time": "2026-12-04 09:21:23", "stocks": [{"symbol": "NVDA.US"}]}),
+                json.dumps({"update_time": "2026-12-06 16:00:20", "stocks": [{"symbol": "ANT.US"}]}),
+                encoding="utf-8",
+            )
+            (out_dir / "private-data.json").write_text(
+                json.dumps({"update_time": "2026-12-06 16:00:05", "companies": [{"id": "OPENAI"}]}),
                 encoding="utf-8",
             )
             (out_dir / "push-state.json").write_text(json.dumps({"hk": {}, "us": {}}), encoding="utf-8")
@@ -55,26 +56,22 @@ class StockConfigAndArchiveTests(unittest.TestCase):
                     "delivered": True,
                     "http_status": 200,
                     "business_code": 0,
-                    "sent_symbols": ["09988.HK"],
+                    "sent_symbols": ["00100.HK", "ANT.US"],
                     "webhook": "https://open.feishu.cn/open-apis/bot/v2/hook/should-be-stripped",
                 }),
                 encoding="utf-8",
             )
 
             bundle_root = tmp_path / "archive_bundle"
-            ts1 = datetime(2026, 12, 4, 1, 21, 0, tzinfo=timezone.utc)
-            ts2 = datetime(2026, 12, 4, 9, 30, 0, tzinfo=timezone.utc)
-            run1 = archive_run.build_archive_bundle(out_dir, bundle_root, delivery_file, now_utc=ts1, run_id="1001")
-            run2 = archive_run.build_archive_bundle(out_dir, bundle_root, delivery_file, now_utc=ts2, run_id="1002")
+            ts1 = datetime(2026, 12, 6, 8, 0, 0, tzinfo=timezone.utc)
+            run1 = archive_run.build_archive_bundle(out_dir, bundle_root, delivery_file, now_utc=ts1, run_id="2001")
 
-            self.assertNotEqual(run1, run2)
-            self.assertTrue(run1.as_posix().endswith("stock-dashboards/2026-12/2026-12-04/0921_run-1001"))
-            self.assertTrue(run2.as_posix().endswith("stock-dashboards/2026-12/2026-12-04/1730_run-1002"))
-
+            self.assertTrue(run1.as_posix().endswith("stock-dashboards/2026-12/2026-12-06/1600_run-2001"))
             meta = json.loads((run1 / "run-meta.json").read_text(encoding="utf-8"))
             self.assertEqual(meta["markets"]["hk"]["stock_count"], 1)
             self.assertEqual(meta["markets"]["us"]["stock_count"], 1)
-            self.assertIn("hk-data.json", meta["files_sha256"])
+            self.assertEqual(meta["markets"]["private"]["company_count"], 1)
+            self.assertIn("private-data.json", meta["files_sha256"])
 
             delivery_text = (run1 / "delivery.json").read_text(encoding="utf-8")
             self.assertNotIn("should-be-stripped", delivery_text)

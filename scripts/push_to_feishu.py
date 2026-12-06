@@ -1,271 +1,264 @@
 #!/usr/bin/env python3
 """
-推送股票看板到飞书 (v3 - 智能推送 + 截止过滤)
+推送港美股 & AI 核心标的投研简报到飞书 (v4 - 每日 16:00 华尔街投研卡 + OpenAI 未上市雷达)
 
-改进：
-1. 状态持久化：从 gh-pages 分支读取/保存状态
-2. 截止过滤：死叉+中性/谨慎/减持的股票不推送
-3. 只推送有变化的股票
+特性：
+1. 每日 A 股/港股收盘后 16:00 推送一次全量 10+1 标的投研简报（通过 PUSH_FULL_SNAPSHOT=true 控制）
+2. 保留与 push-state.json 的完全兼容及逐日评分/信号变化追踪（确认送达后才推进状态）
+3. 展示分阶段核心基本面、动态华尔街观察价位（击球区/中枢/止盈区/盈亏比）、方程式新闻催化与多空要点
 """
 
-import os
+from __future__ import annotations
+
 import json
+import os
 from datetime import datetime
 from pathlib import Path
+
 import requests
 
 SCRIPT_DIR = Path(__file__).parent
-OUTPUT_DIR = SCRIPT_DIR.parent / 'output'
-STATE_FILE = OUTPUT_DIR / 'push-state.json'
+OUTPUT_DIR = Path(os.environ.get("OUTPUT_DIR", "").strip() or (SCRIPT_DIR.parent / "output"))
+STATE_FILE = OUTPUT_DIR / "push-state.json"
 
-FEISHU_WEBHOOK = os.environ.get('FEISHU_WEBHOOK', '')
-
-# 评分变化阈值
+FEISHU_WEBHOOK = os.environ.get("FEISHU_WEBHOOK", "")
 SCORE_CHANGE_THRESHOLD = 5
-
-# 截止信号组合：这些组合不推送（除非信号刚变化）
 EXCLUDED_COMBOS = {
-    ('死叉', '谨慎'),
-    ('死叉', '卖出'),
-    ('死叉', '中性'),
+    ("死叉", "谨慎"),
+    ("死叉", "卖出"),
+    ("死叉", "中性"),
 }
-
-# 评分过低阈值
 MIN_SCORE_THRESHOLD = 25
 
 
 def load_data():
-    """加载 HK 和 US 数据"""
+    """加载 HK、US 与未上市（OpenAI）数据"""
     hk_data, us_data = {}, {}
-    hk_file = OUTPUT_DIR / 'hk-data.json'
-    us_file = OUTPUT_DIR / 'us-data.json'
+    hk_file = OUTPUT_DIR / "hk-data.json"
+    us_file = OUTPUT_DIR / "us-data.json"
     if hk_file.exists():
-        with open(hk_file, 'r', encoding='utf-8') as f:
-            hk_data = json.load(f)
+        hk_data = json.loads(hk_file.read_text(encoding="utf-8"))
     if us_file.exists():
-        with open(us_file, 'r', encoding='utf-8') as f:
-            us_data = json.load(f)
+        us_data = json.loads(us_file.read_text(encoding="utf-8"))
     return hk_data, us_data
 
 
+def load_private_data():
+    priv_file = OUTPUT_DIR / "private-data.json"
+    if priv_file.exists():
+        try:
+            return json.loads(priv_file.read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+    return {}
+
+
 def load_state():
-    """加载上次推送状态（从 output 目录）"""
     if STATE_FILE.exists():
         try:
-            with open(STATE_FILE, 'r', encoding='utf-8') as f:
-                return json.load(f)
+            return json.loads(STATE_FILE.read_text(encoding="utf-8"))
         except Exception:
             pass
     return {}
 
 
 def save_state(state):
-    """保存推送状态到 output 目录"""
-    OUTPUT_DIR.mkdir(exist_ok=True)
-    with open(STATE_FILE, 'w', encoding='utf-8') as f:
-        json.dump(state, f, ensure_ascii=False, indent=2)
+    STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    STATE_FILE.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def is_expired(stock, prev_stock=None):
-    """
-    判断股票信号是否已截止（不应推送）
-
-    截止条件：
-    1. 死叉 + 评级为中性/谨慎/卖出（但信号刚变化的除外）
-    2. 评分低于阈值
-    """
-    signal = stock.get('technical', {}).get('signal', '')
-    rating = stock.get('rating', '')
-    score = stock.get('total_score')
-
-    # 如果信号刚从金叉变死叉，不算截止（这是重要变化，需要推送）
-    if prev_stock:
-        old_signal = prev_stock.get('signal', '')
-        if old_signal != signal and signal:
-            return False  # 信号变化了，不截止
-
+    signal = stock.get("technical", {}).get("signal", "")
+    rating = stock.get("rating", "")
+    score = stock.get("total_score")
+    if prev_stock and prev_stock.get("signal") != signal:
+        return False
     if (signal, rating) in EXCLUDED_COMBOS:
         return True
-
-    if isinstance(score, (int, float)) and score < MIN_SCORE_THRESHOLD:
+    if isinstance(score, (int, float)) and score < MIN_SCORE_THRESHOLD and signal == "死叉":
         return True
-
     return False
 
 
-def detect_changes(current_stocks, prev_state, market='hk'):
-    """
-    检测股票变化，返回需要推送的股票列表
-
-    变化条件（满足任一即推送）：
-    1. 信号变化（金叉↔死叉）
-    2. 评级变化
-    3. 评分大幅波动
-    4. 投资建议变化
-    5. 新股票
-    """
+def detect_changes(current_stocks, prev_state, market="hk"):
+    prev_market = prev_state.get(market, {})
     changed = []
-    skipped_expired = []
-    prev_stocks = prev_state.get(market, {})
-
+    expired = []
     for stock in current_stocks:
-        symbol = stock['symbol']
-        prev = prev_stocks.get(symbol)
-
-        # 先检查是否截止（传入上次状态以判断信号是否刚变化）
-        if is_expired(stock, prev):
-            skipped_expired.append(stock)
+        symbol = stock["symbol"]
+        prev = prev_market.get(symbol, {})
+        if not prev:
+            if not is_expired(stock):
+                changed.append(stock)
+            else:
+                expired.append(stock)
             continue
-        if prev is None:
-            # 新股票，首次推送
-            changed.append(stock)
-            continue
+        cur_sig = stock.get("technical", {}).get("signal", "")
+        cur_rat = stock.get("rating", "")
+        cur_score = stock.get("total_score")
+        cur_act = stock.get("action", "")
+        has_cat = stock.get("news_catalyst", {}).get("has_material_catalyst", False)
 
-        # 检查信号变化
-        old_signal = prev.get('signal', '')
-        new_signal = stock.get('technical', {}).get('signal', '')
-        if old_signal != new_signal and new_signal:
-            changed.append(stock)
-            continue
-
-        # 检查评级变化
-        old_rating = prev.get('rating', '')
-        new_rating = stock.get('rating', '')
-        if old_rating != new_rating:
-            changed.append(stock)
-            continue
-
-        # 检查评分大幅波动
-        old_score = prev.get('total_score')
-        new_score = stock.get('total_score')
-        if (old_score is None) != (new_score is None) or (
-            isinstance(old_score, (int, float)) and isinstance(new_score, (int, float))
-            and abs(new_score - old_score) >= SCORE_CHANGE_THRESHOLD
-        ):
-            changed.append(stock)
-            continue
-
-        # 检查投资建议变化
-        old_action = prev.get('action', '')
-        new_action = stock.get('action', '')
-        if old_action != new_action:
-            changed.append(stock)
-            continue
-
-    return changed, skipped_expired
+        prev_score = prev.get("total_score")
+        score_changed = (
+            (cur_score is None) != (prev_score is None)
+            or (
+                isinstance(cur_score, (int, float))
+                and isinstance(prev_score, (int, float))
+                and abs(cur_score - prev_score) >= SCORE_CHANGE_THRESHOLD
+            )
+        )
+        has_change = (
+            prev.get("signal", "") != cur_sig
+            or prev.get("rating", "") != cur_rat
+            or score_changed
+            or prev.get("action", "") != cur_act
+            or has_cat
+        )
+        if has_change:
+            if is_expired(stock, prev):
+                expired.append(stock)
+            else:
+                changed.append(stock)
+    return changed, expired
 
 
-def build_current_state(stocks, market='hk'):
-    """构建当前状态快照"""
+def build_current_state(stocks, market="hk"):
     state = {}
-    for stock in stocks:
-        state[stock['symbol']] = {
-            'signal': stock.get('technical', {}).get('signal', ''),
-            'rating': stock.get('rating', ''),
-            'total_score': stock.get('total_score', 0),
-            'action': stock.get('action', ''),
-            'last_seen': datetime.now().isoformat(),
+    for s in stocks:
+        state[s["symbol"]] = {
+            "signal": s.get("technical", {}).get("signal", ""),
+            "rating": s.get("rating", ""),
+            "total_score": s.get("total_score"),
+            "action": s.get("action", ""),
+            "last_seen": datetime.now().isoformat(),
         }
     return state
 
 
-def format_stock_line(stock, currency=''):
-    """格式化单只股票信息"""
-    f = stock.get('fundamentals', {})
-    t = stock.get('technical', {})
-    p = stock.get('price_data', {})
-
-    lines = []
-    lines.append(f"**{stock['name']}** `{stock['symbol']}`")
-    lines.append(f"   得分：{stock.get('total_score', '?')} | {stock.get('rating', '?')} | {t.get('signal', '')}")
-
-    current = p.get('current', '?')
-    pct_from_high = p.get('pct_from_high', 0) or 0
-    lines.append(f"   现价：{currency}{current} (距高点{pct_from_high:+.1f}%)")
-
-    pe = f.get('pe_ttm', 'N/A')
-    pb = f.get('pb', 'N/A')
-    div = f.get('dividend_yield', 'N/A')
-    lines.append(f"   PE: {pe} | PB: {pb} | 股息: {div}%")
-
-    low = p.get('low_52w', '?')
-    high = p.get('high_52w', '?')
-    lines.append(f"   52 周：{low} ~ {high}")
-
-    action = stock.get('action', '')
-    if action:
-        lines.append(f"   建议：{action}")
-
-    return '\n'.join(lines)
+def _fmt(v, suffix="", signed=False):
+    if v is None:
+        return "N/A"
+    return f"{v:+.1f}{suffix}" if signed else f"{v:.1f}{suffix}"
 
 
-def format_change_summary(stock, prev_state, market='hk'):
-    """格式化变化摘要"""
-    symbol = stock['symbol']
+def format_stock_line(stock, currency=""):
+    t = stock.get("technical", {})
+    f = stock.get("fundamentals", {})
+    z = stock.get("valuation_zones", {})
+    n = stock.get("news_catalyst", {})
+    regime = stock.get("regime", "mature_tech")
+    price = stock.get("current_price") or stock.get("price_data", {}).get("current", "?")
+    score = stock.get("total_score")
+    rating = stock.get("rating", "")
+    conf = stock.get("confidence", "")
+
+    regime_tag = " [18C大模型]" if regime == "ai_growth_18c" else (f" [次新·{t.get('bars', '?')}日]" if regime == "ai_ipo" else "")
+    lines = [
+        f"**{stock.get('name', stock['symbol'])}** (`{stock['symbol']}`){regime_tag} | {currency}{price} | **{score}分** ({rating}·置信:{conf})"
+    ]
+
+    if regime in ("ai_growth_18c", "ai_ipo"):
+        lines.append(
+            f"   基本面：PS {_fmt(f.get('ps_ttm'), 'x')} | 营收 {_fmt(f.get('revenue_growth'), '%', True)} | "
+            f"毛利 {_fmt(f.get('gross_margin'), '%')} | 较发行价 {_fmt(t.get('vs_ipo_pct'), '%', True)}"
+        )
+    else:
+        lines.append(
+            f"   基本面：FwdPE {_fmt(f.get('forward_pe') or f.get('pe_ttm'), 'x')} | PEG {_fmt(f.get('peg'))} | "
+            f"营收 {_fmt(f.get('revenue_growth'), '%', True)} | ROE {_fmt(f.get('roe'), '%')} | 目标空间 {_fmt(f.get('target_upside_pct'), '%', True)}"
+        )
+
+    if z:
+        ez = z.get("entry_zone", ["?", "?"])
+        tz = z.get("trim_zone", ["?", "?"])
+        lines.append(
+            f"   华尔街价位：{z.get('position_label', '')} | 击球 {currency}{ez[0]}~{ez[1]} | "
+            f"中枢 {currency}{z.get('fair_value', '?')} | 止盈 {currency}{tz[0]}~{tz[1]} | 盈亏比 {z.get('risk_reward_ratio', '?')}:1"
+        )
+
+    top_news = n.get("top_news", [])
+    if top_news:
+        headline = top_news[0]
+        src = headline.get("source", "新闻")
+        title = headline.get("title", "")[:68]
+        lines.append(f"   消息面({n.get('score', 50)}分·{n.get('label', '')})：[{src}] {title}")
+
+    bull = stock.get("bull_case")
+    bear = stock.get("bear_risk")
+    if bull or bear:
+        lines.append(f"   多/空：🟢 {bull or '—'} ｜ 🔴 {bear or '—'}")
+
+    return "\n".join(lines)
+
+
+def format_change_summary(stock, prev_state, market="hk"):
+    symbol = stock["symbol"]
     prev = prev_state.get(market, {}).get(symbol, {})
     changes = []
-
-    old_signal = prev.get('signal', '')
-    new_signal = stock.get('technical', {}).get('signal', '')
-    if old_signal != new_signal and new_signal:
-        changes.append(f"信号：{old_signal or 'N/A'} → {new_signal}")
-
-    old_rating = prev.get('rating', '')
-    new_rating = stock.get('rating', '')
-    if old_rating != new_rating:
-        changes.append(f"评级：{old_rating or 'N/A'} → {new_rating}")
-
-    old_score = prev.get('total_score')
-    new_score = stock.get('total_score')
-    if (old_score is None) != (new_score is None) or (
-        isinstance(old_score, (int, float)) and isinstance(new_score, (int, float))
-        and abs(new_score - old_score) >= SCORE_CHANGE_THRESHOLD
-    ):
-        direction = '↑' if new_score > old_score else '↓'
-        changes.append(f"评分：{old_score} {direction} {new_score}")
-
-    old_action = prev.get('action', '')
-    new_action = stock.get('action', '')
-    if old_action != new_action:
-        changes.append(f"建议：{old_action or 'N/A'} → {new_action}")
-
-    return ' | '.join(changes) if changes else ''
+    old_sig = prev.get("signal", "")
+    new_sig = stock.get("technical", {}).get("signal", "")
+    if old_sig != new_sig and new_sig:
+        changes.append(f"技术：{old_sig or '新纳入'} → {new_sig}")
+    old_score = prev.get("total_score")
+    new_score = stock.get("total_score")
+    if isinstance(old_score, (int, float)) and isinstance(new_score, (int, float)):
+        diff = round(new_score - old_score, 1)
+        if abs(diff) >= 1.0:
+            arrow = "↑" if diff > 0 else "↓"
+            changes.append(f"评分：{old_score} {arrow} {new_score} ({diff:+.1f})")
+    return " | ".join(changes)
 
 
-def push_to_feishu(hk_data, us_data, prev_state):
-    """智能推送：只推送有变化的、未截止的股票"""
+def format_private_section(private_data):
+    companies = (private_data or {}).get("companies", [])
+    if not companies:
+        return []
+    lines = ["", "🔭 **未上市战略雷达（一级市场 & 产业链映射）**", ""]
+    for c in companies:
+        anchor = c.get("valuation_anchor", {}).get("anchor_summary", "")
+        nc = c.get("news_catalyst", {})
+        lines.append(f"- **{c.get('name')}**（{c.get('status')}）| {anchor} | 消息热度 {nc.get('score', 50)}分({nc.get('label', '中性')})")
+        top_n = nc.get("top_news", [])
+        if top_n:
+            lines.append(f"  最新：[{top_n[0].get('source')}] {top_n[0].get('title', '')[:72]}")
+        spills = c.get("spillover_notes", [])
+        if spills:
+            lines.append(f"  传导：{spills[0]}")
+    return lines
+
+
+def push_to_feishu(hk_data, us_data, prev_state, private_data=None):
+    """推送投研简报到飞书（全量日频 16:00 或异动去重模式），确认送达后才推进状态"""
     if not FEISHU_WEBHOOK:
         raise RuntimeError("未配置飞书 Webhook")
 
-    hk_stocks = hk_data.get('stocks', [])
-    us_stocks = us_data.get('stocks', [])
-    hk_time = hk_data.get('update_time', 'N/A')
+    hk_stocks = hk_data.get("stocks", [])
+    us_stocks = us_data.get("stocks", [])
+    update_time = us_data.get("update_time") or hk_data.get("update_time") or datetime.now().strftime("%Y-%m-%d %H:%M")
 
-    force_full_snapshot = os.environ.get('PUSH_FULL_SNAPSHOT', '').lower() == 'true'
+    force_full_snapshot = os.environ.get("PUSH_FULL_SNAPSHOT", "").lower() == "true"
     if force_full_snapshot:
         hk_changed, us_changed = hk_stocks, us_stocks
         hk_expired, us_expired = [], []
-        print("📨 手动全量快照：本次包含全部监控股票")
+        print("📨 每日 16:00 全量投研简报模式：包含全部监控标的")
     else:
-        hk_changed, hk_expired = detect_changes(hk_stocks, prev_state, 'hk')
-        us_changed, us_expired = detect_changes(us_stocks, prev_state, 'us')
+        hk_changed, hk_expired = detect_changes(hk_stocks, prev_state, "hk")
+        us_changed, us_expired = detect_changes(us_stocks, prev_state, "us")
 
-    # 有变化时仅在飞书确认成功后保存，避免失败消息被去重吞掉。
-    new_state = dict(prev_state)
-    new_state['hk'] = build_current_state(hk_stocks, 'hk')
-    new_state['us'] = build_current_state(us_stocks, 'us')
+    new_state = {
+        "hk": build_current_state(hk_stocks, "hk"),
+        "us": build_current_state(us_stocks, "us"),
+    }
+    if prev_state.get("last_push"):
+        new_state["last_push"] = prev_state["last_push"]
 
     total_changed = len(hk_changed) + len(us_changed)
     total_expired = len(hk_expired) + len(us_expired)
 
-    if total_expired > 0:
-        print(f"⏭️ 已过滤截止信号：{total_expired} 只")
-        for s in hk_expired + us_expired:
-            print(f"   - {s['symbol']} {s['name']} ({s.get('technical',{}).get('signal','')}/{s.get('rating','')})")
-
     if total_changed == 0:
         save_state(new_state)
-        print(f"📊 无变化（港股 {len(hk_stocks)} 只、美股 {len(us_stocks)} 只均无信号变化），跳过推送")
+        print(f"📊 无变化（港股 {len(hk_stocks)} 只、美股 {len(us_stocks)} 只），跳过推送")
         return {
             "schema_version": "1.0",
             "channel": "feishu",
@@ -281,76 +274,60 @@ def push_to_feishu(hk_data, us_data, prev_state):
             "error_summary": None,
         }
 
-    print(f"📊 检测到变化：港股 {len(hk_changed)} 只 | 美股 {len(us_changed)} 只")
-
-    # 构建消息
+    print(f"📊 准备推送：港股 {len(hk_changed)} 只 | 美股 {len(us_changed)} 只")
     lines = [
-        f"📊 **{'股票看板快照' if force_full_snapshot else '股票信号变化'}** ({datetime.now().strftime('%m-%d %H:%M')})",
-        f"{'当前监控' if force_full_snapshot else '新变化'}：{total_changed} 只股票",
+        f"📊 **AI 与港美股核心标的投研日报** ({datetime.now().strftime('%m-%d %H:%M')})",
+        "华尔街三轨基本面（FX/ADR校准）+ 方程式新闻催化 + 动态估值锚",
+        "",
     ]
-    if total_expired > 0:
-        lines.append(f"⏭️ 已过滤截止信号：{total_expired} 只")
-    lines.append("")
 
     if hk_changed:
-        lines.append("═" * 35)
-        lines.append("")
-        lines.append(f"🇭🇰 **港股变化** ({len(hk_changed)}只)")
-        lines.append("")
+        lines.append(f"🇭🇰 **港股核心（{len(hk_changed)}只）**")
         for i, stock in enumerate(hk_changed, 1):
-            change_desc = format_change_summary(stock, prev_state, 'hk')
-            lines.append(f"{i}. {format_stock_line(stock, 'HK$ ')}")
-            if change_desc:
-                lines.append(f"   🔄 {change_desc}")
+            lines.append(f"{i}. {format_stock_line(stock, 'HK$')}")
+            chg = format_change_summary(stock, prev_state, "hk")
+            if chg:
+                lines.append(f"   🔄 {chg}")
             lines.append("")
 
     if us_changed:
-        lines.append("═" * 35)
-        lines.append("")
-        lines.append(f"🇺🇸 **美股变化** ({len(us_changed)}只)")
-        lines.append("")
+        lines.append(f"🇺🇸 **美股核心（{len(us_changed)}只）**")
         for i, stock in enumerate(us_changed, 1):
-            change_desc = format_change_summary(stock, prev_state, 'us')
             lines.append(f"{i}. {format_stock_line(stock, '$')}")
-            if change_desc:
-                lines.append(f"   🔄 {change_desc}")
+            chg = format_change_summary(stock, prev_state, "us")
+            if chg:
+                lines.append(f"   🔄 {chg}")
             lines.append("")
 
+    lines.extend(format_private_section(private_data))
+
     lines.extend([
-        "═" * 35,
         "",
-        "🔗 **查看详细看板:**",
-        f"🇭🇰 港股：https://SuperAvenger.github.io/stock-dashboards/hk-dashboard.html",
-        f"🇺🇸 美股：https://SuperAvenger.github.io/stock-dashboards/us-dashboard.html",
-        "",
-        f"_数据更新：{hk_time}_"
+        "─" * 28,
+        "🔗 🇭🇰 [港股完整看板](https://SuperAvenger.github.io/stock-dashboards/hk-dashboard.html) ｜ 🇺🇸 [美股+OpenAI看板](https://SuperAvenger.github.io/stock-dashboards/us-dashboard.html)",
+        f"_数据更新：{update_time}（仅供投研参考，不构成投资建议）_",
     ])
 
-    message = '\n'.join(lines)
-
+    message = "\n".join(lines)
+    title_label = "AI 核心标的每日投研简报 (16:00)" if force_full_snapshot else f"核心标的信号变化 ({total_changed}只)"
     payload = {
         "msg_type": "interactive",
         "card": {
             "header": {
-                "title": {"tag": "plain_text", "content": f"📊 {'股票看板快照' if force_full_snapshot else '股票信号变化'} ({total_changed}只)"},
-                "template": "blue"
+                "title": {"tag": "plain_text", "content": f"📊 {title_label}"},
+                "template": "blue",
             },
-            "elements": [
-                {
-                    "tag": "markdown",
-                    "content": message
-                }
-            ]
-        }
+            "elements": [{"tag": "markdown", "content": message}],
+        },
     }
 
     resp = requests.post(FEISHU_WEBHOOK, json=payload, timeout=30)
     resp.raise_for_status()
     result = resp.json()
-    code = result.get('code', result.get('StatusCode'))
-    if code not in (0, '0'):
+    code = result.get("code", result.get("StatusCode"))
+    if code not in (0, "0"):
         raise RuntimeError(f"飞书拒绝推送，业务码：{code}")
-    new_state['last_push'] = datetime.now().isoformat()
+    new_state["last_push"] = datetime.now().isoformat()
     save_state(new_state)
     print("✅ 飞书确认推送成功！")
     return {
@@ -358,42 +335,36 @@ def push_to_feishu(hk_data, us_data, prev_state):
         "channel": "feishu",
         "attempted": True,
         "delivered": True,
-        "http_status": getattr(resp, 'status_code', 200),
+        "http_status": getattr(resp, "status_code", 200),
         "business_code": code,
         "force_full_snapshot": force_full_snapshot,
         "hk_changed_count": len(hk_changed),
         "us_changed_count": len(us_changed),
         "expired_skipped_count": total_expired,
-        "sent_symbols": [s.get('symbol') for s in hk_changed + us_changed if isinstance(s, dict)],
+        "sent_symbols": [s.get("symbol") for s in hk_changed + us_changed if isinstance(s, dict)],
         "error_summary": None,
     }
 
 
 def save_delivery_summary(summary):
-    """Persist non-sensitive delivery summary outside public Pages output."""
     if not isinstance(summary, dict):
         return
-    default_path = SCRIPT_DIR.parent / 'archive_staging' / 'delivery-summary.json'
-    target = Path(os.environ.get('DELIVERY_SUMMARY_FILE', default_path))
+    default_path = SCRIPT_DIR.parent / "archive_staging" / "delivery-summary.json"
+    target = Path(os.environ.get("DELIVERY_SUMMARY_FILE", default_path))
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding='utf-8')
+    target.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def main():
     print("=" * 70)
-    print("📱 智能推送股票看板到飞书 (v3)")
+    print("📱 推送 AI 核心标的投研简报到飞书 (v4)")
     print("=" * 70)
-
     hk_data, us_data = load_data()
+    private_data = load_private_data()
     prev_state = load_state()
-
-    print(f"🇭🇰 港股数据：{len(hk_data.get('stocks', []))} 只")
-    print(f"🇺🇸 美股数据：{len(us_data.get('stocks', []))} 只")
-    print(f"📋 历史状态：{'有' if prev_state else '无（首次推送）'}")
-
-    summary = push_to_feishu(hk_data, us_data, prev_state)
+    summary = push_to_feishu(hk_data, us_data, prev_state, private_data=private_data)
     save_delivery_summary(summary)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
