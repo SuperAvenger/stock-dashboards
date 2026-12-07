@@ -2,8 +2,9 @@ name: Daily Stock Dashboards
 
 on:
   schedule:
-    # 周一至周五，A 股/港股收盘后每天 16:00 北京时间 (UTC 08:00) 推送一次
-    - cron: '0 8 * * 1-5'
+    # 周一至周五，北京时间 09:25 (UTC 01:25，美股收盘后/A股港股开盘前) + 16:15 (UTC 08:15，A股与港股收盘后)
+    - cron: '25 1 * * 1-5'
+    - cron: '15 8 * * 1-5'
   workflow_dispatch:
     inputs:
       push_full_snapshot:
@@ -87,7 +88,7 @@ jobs:
           LONGPORT_ACCESS_TOKEN: ${{ secrets.LONGPORT_ACCESS_TOKEN }}
         run: python scripts/dashboard_generator_us.py
 
-      - name: Push Daily 16:00 Research Brief to Feishu
+      - name: Push Daily Research Brief to Feishu (09:25 / 16:15)
         if: github.event_name != 'pull_request'
         env:
           FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}

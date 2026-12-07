@@ -309,7 +309,13 @@ def push_to_feishu(hk_data, us_data, prev_state, private_data=None):
     ])
 
     message = "\n".join(lines)
-    title_label = "AI 核心标的每日投研简报 (16:00)" if force_full_snapshot else f"核心标的信号变化 ({total_changed}只)"
+    now_local = datetime.now()
+    session_name = "早盘" if now_local.hour < 12 else "收盘"
+    title_label = (
+        f"AI 核心标的{session_name}投研简报 ({now_local.strftime('%m-%d %H:%M')})"
+        if force_full_snapshot
+        else f"核心标的信号变化 ({total_changed}只)"
+    )
     payload = {
         "msg_type": "interactive",
         "card": {
