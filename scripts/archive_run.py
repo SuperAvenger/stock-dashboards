@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PROJECT_NAME = "stock-dashboards"
-SCHEDULED_CRON = "0 8 * * 1-5"
+SCHEDULED_CRON = "25 1 * * 1-5; 15 8 * * 1-5"
 SAFE_DELIVERY_KEYS = (
     "schema_version",
     "channel",

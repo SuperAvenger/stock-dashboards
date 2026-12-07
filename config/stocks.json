@@ -22,6 +22,7 @@
     "rsi_period": 14,
     "max_history_days": 200,
     "schedule_timezone": "Asia/Shanghai",
-    "daily_push_time": "16:00"
+    "daily_push_time": "09:25, 16:15",
+    "daily_push_times": ["09:25", "16:15"]
   }
 }

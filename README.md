@@ -1,15 +1,15 @@
 # 📊 AI 与港美股核心标的投研监控系统（v4.0 华尔街投研版）
 
-基于**华尔街买方/卖方投研框架**（对标 FinRobot / TradingAgents / GARP & Rule-of-40），每日 A 股/港股收盘后 **16:00** 自动生成静态投研看板并向飞书推送 **10 只核心上市股 + 1 家未上市独角兽（OpenAI）** 投研日报。
+基于**华尔街买方/卖方投研框架**（对标 FinRobot / TradingAgents / GARP & Rule-of-40），每个交易日北京时间 **09:25**（早盘前/美股收盘后）与 **16:15**（A 股/港股收盘后）自动生成静态投研看板并向飞书推送 **10 只核心上市股 + 1 家未上市独角兽（OpenAI）** 投研简报。
 
 ## 运行计划与生产入口
 
-- **定时计划**（`.github/workflows/daily-dashboards.yml`）：周一至周五北京时间 **`16:00`**（UTC `0 8 * * 1-5`）每日推送一次；PR 仅跑回归测试不触发推送与部署。
+- **定时计划**（`.github/workflows/daily-dashboards.yml`）：周一至周五北京时间 **`09:25`**（UTC `25 1 * * 1-5`）与 **`16:15`**（UTC `15 8 * * 1-5`）每日推送两次；PR 仅跑回归测试不触发推送与部署。
 - **生产入口**：
   1. `scripts/private_tracker.py`（未上市 OpenAI 战略与产业链传导雷达 → `output/private-data.json`）
   2. `scripts/dashboard_static_generator.py`（港股 4 只 → `output/hk-dashboard.html` & `output/hk-data.json`）
   3. `scripts/dashboard_generator_us.py`（美股 6 只 → `output/us-dashboard.html` & `output/us-data.json`）
-  4. `scripts/push_to_feishu.py`（每日 16:00 全量 10+1 飞书投研卡片 + 评分变化追踪）
+  4. `scripts/push_to_feishu.py`（早盘 09:25 / 收盘 16:15 全量 10+1 飞书投研卡片 + 评分变化追踪）
   5. `scripts/archive_run.py`（只增不覆盖月度归档：90 天 Actions Artifact + 可选同步私有 `SuperAvenger/ops-data-archive`）
 
 ## 核心监控标的（10 只上市 + 1 家未上市）
