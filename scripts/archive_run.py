@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build an append-only monthly archive bundle for stock-dashboards runs."""
+"""Build an append-only monthly archive bundle and Step Summary for stock-dashboards runs."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import json
 import os
 import shutil
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
 from zoneinfo import ZoneInfo
@@ -36,6 +36,22 @@ def _sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _estimate_schedule_delay_minutes(utc_dt: datetime, cron_expr: str) -> Optional[int]:
+    """Estimate delay in minutes from a single 5-field UTC cron expression."""
+    parts = (cron_expr or "").strip().split()
+    if len(parts) != 5:
+        return None
+    try:
+        minute = int(parts[0])
+        hour = int(parts[1])
+    except ValueError:
+        return None
+    candidate = utc_dt.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    if candidate > utc_dt:
+        candidate -= timedelta(days=1)
+    return max(0, int((utc_dt - candidate).total_seconds() // 60))
+
+
 def _sanitize_delivery(raw: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     if not isinstance(raw, dict):
         return {
@@ -49,6 +65,43 @@ def _sanitize_delivery(raw: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     clean.setdefault("schema_version", "1.0")
     clean.setdefault("channel", "feishu")
     return clean
+
+
+def format_step_summary(run_meta: Dict[str, Any], delivery: Dict[str, Any], run_dir: Path) -> str:
+    delay = run_meta.get("schedule_delay_minutes")
+    delay_text = f"{delay} min" if isinstance(delay, int) else "N/A"
+    markets = run_meta.get("markets") or {}
+    hk_cnt = (markets.get("hk") or {}).get("stock_count", 0)
+    us_cnt = (markets.get("us") or {}).get("stock_count", 0)
+    priv_cnt = (markets.get("private") or {}).get("company_count", 0)
+    sent_cnt = len(delivery.get("sent_symbols") or [])
+
+    lines = [
+        "## 📊 Daily Stock Dashboards Run Summary",
+        "",
+        "| Metric | Value |",
+        "|---|---|",
+        f"| Trigger | `{run_meta.get('trigger_event', 'local')}` (`{run_meta.get('active_cron') or run_meta.get('scheduled_cron')}`) |",
+        f"| Executed (Local) | `{run_meta.get('executed_at_local')}` |",
+        f"| Schedule Delay | `{delay_text}` |",
+        f"| Coverage | HK **{hk_cnt}** / US **{us_cnt}** / Private **{priv_cnt}** |",
+        f"| Feishu Delivery | attempted=`{delivery.get('attempted')}`, delivered=`{delivery.get('delivered')}`, symbols=**{sent_cnt}** |",
+        f"| Archive Path | `{run_dir.name}` |",
+    ]
+    if hk_cnt == 0 or us_cnt == 0:
+        lines.extend(["", "> ⚠️ **Warning**: One or more markets returned 0 stocks. Check Longport API token / quotes."])
+    return "\n".join(lines) + "\n"
+
+
+def _write_step_summary(markdown: str) -> None:
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY", "").strip()
+    if not summary_path:
+        return
+    try:
+        with open(summary_path, "a", encoding="utf-8") as fh:
+            fh.write(markdown)
+    except OSError:
+        pass
 
 
 def build_archive_bundle(
@@ -128,13 +181,23 @@ def build_archive_bundle(
     delivery_dst.write_text(json.dumps(delivery_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     files_sha256["delivery.json"] = _sha256_file(delivery_dst)
 
+    trigger_event = os.environ.get("GITHUB_EVENT_NAME", "local")
+    active_cron = os.environ.get("GITHUB_EVENT_SCHEDULE", "").strip()
+    delay_minutes = (
+        _estimate_schedule_delay_minutes(utc_dt, active_cron)
+        if trigger_event == "schedule" and active_cron
+        else None
+    )
+
     run_meta = {
         "schema_version": "1.0",
         "project": PROJECT_NAME,
         "run_id": str(resolved_run_id),
-        "trigger_event": os.environ.get("GITHUB_EVENT_NAME", "local"),
+        "trigger_event": trigger_event,
         "git_sha": os.environ.get("GITHUB_SHA", "local"),
         "scheduled_cron": SCHEDULED_CRON,
+        "active_cron": active_cron or None,
+        "schedule_delay_minutes": delay_minutes,
         "timezone": tz_name,
         "executed_at_utc": utc_dt.isoformat().replace("+00:00", "Z"),
         "executed_at_local": local_dt.isoformat(),
@@ -144,6 +207,7 @@ def build_archive_bundle(
     (run_dir / "run-meta.json").write_text(
         json.dumps(run_meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
+    _write_step_summary(format_step_summary(run_meta, delivery_payload, run_dir))
     return run_dir
 
 

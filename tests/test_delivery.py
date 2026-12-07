@@ -47,3 +47,17 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(client.normalize_symbol('00700.HK'), '700.HK')
         self.assertEqual(client.normalize_symbol('NVDA'), 'NVDA.US')
         self.assertEqual(client.normalize_symbol('TSM.US'), 'TSM.US')
+
+    def test_resolve_session_name_uses_schedule_even_when_delayed_past_noon(self):
+        from datetime import datetime
+        import os
+
+        late_afternoon = datetime(2026, 12, 7, 13, 30)
+        with patch.dict(os.environ, {'GITHUB_EVENT_SCHEDULE': '25 1 * * 1-5', 'SESSION_LABEL': ''}):
+            self.assertEqual(app.resolve_session_name(late_afternoon), '早盘')
+        early_morning = datetime(2026, 12, 7, 9, 0)
+        with patch.dict(os.environ, {'GITHUB_EVENT_SCHEDULE': '15 8 * * 1-5', 'SESSION_LABEL': ''}):
+            self.assertEqual(app.resolve_session_name(early_morning), '收盘')
+        with patch.dict(os.environ, {'GITHUB_EVENT_SCHEDULE': '', 'SESSION_LABEL': ''}):
+            self.assertEqual(app.resolve_session_name(early_morning), '早盘')
+            self.assertEqual(app.resolve_session_name(late_afternoon), '收盘')
