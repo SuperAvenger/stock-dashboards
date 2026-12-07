@@ -38,7 +38,7 @@
 | `LONGPORT_APP_SECRET` | 是 | 长桥 OpenAPI App Secret |
 | `LONGPORT_ACCESS_TOKEN` | 是 | 长桥 OpenAPI Access Token（90 天轮换） |
 | `FEISHU_WEBHOOK` | 是 | 飞书机器人 Webhook |
-| `ARCHIVE_REPO_TOKEN` | 否 | 私有归档仓库 `SuperAvenger/ops-data-archive` 写入 PAT |
+| `ARCHIVE_REPO_DEPLOY_KEY` / `ARCHIVE_REPO_TOKEN` | 否 | 私有归档仓库 `SuperAvenger/ops-data-archive` 写入凭据（优先使用单仓 Deploy Key） |
 
 > 消息面主源**方程式新闻**为免费免密钥接口，无需新增任何新闻/AI API Secret。
 

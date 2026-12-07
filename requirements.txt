@@ -1,8 +1,8 @@
-pandas
-numpy
-requests
-longport
-beautifulsoup4
-lxml
-yfinance
-feedparser
+pandas>=2.2,<4
+numpy>=2.0,<3
+requests>=2.31,<3
+longport>=3.0,<6
+beautifulsoup4>=4.12,<5
+lxml>=5.0,<7
+yfinance>=1.0,<2
+feedparser>=6.0,<7

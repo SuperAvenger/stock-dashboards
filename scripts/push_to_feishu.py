@@ -241,7 +241,7 @@ def push_to_feishu(hk_data, us_data, prev_state, private_data=None):
     if force_full_snapshot:
         hk_changed, us_changed = hk_stocks, us_stocks
         hk_expired, us_expired = [], []
-        print("📨 每日 16:00 全量投研简报模式：包含全部监控标的")
+        print("📨 全量投研简报模式（早盘/收盘）：包含全部监控标的")
     else:
         hk_changed, hk_expired = detect_changes(hk_stocks, prev_state, "hk")
         us_changed, us_expired = detect_changes(us_stocks, prev_state, "us")
@@ -310,7 +310,7 @@ def push_to_feishu(hk_data, us_data, prev_state, private_data=None):
 
     message = "\n".join(lines)
     now_local = datetime.now()
-    session_name = "早盘" if now_local.hour < 12 else "收盘"
+    session_name = resolve_session_name(now_local)
     title_label = (
         f"AI 核心标的{session_name}投研简报 ({now_local.strftime('%m-%d %H:%M')})"
         if force_full_snapshot
@@ -350,6 +350,24 @@ def push_to_feishu(hk_data, us_data, prev_state, private_data=None):
         "sent_symbols": [s.get("symbol") for s in hk_changed + us_changed if isinstance(s, dict)],
         "error_summary": None,
     }
+
+
+def resolve_session_name(now_local=None):
+    """确定早盘/收盘标签：优先按触发 cron 判定，避免队列延迟过午后早盘被误标为收盘。"""
+    explicit = os.environ.get("SESSION_LABEL", "").strip()
+    if explicit:
+        return explicit
+    cron_expr = os.environ.get("GITHUB_EVENT_SCHEDULE", "").strip()
+    if cron_expr:
+        parts = cron_expr.split()
+        if len(parts) == 5:
+            try:
+                utc_hour = int(parts[1])
+                return "早盘" if utc_hour < 4 else "收盘"
+            except ValueError:
+                pass
+    dt = now_local or datetime.now()
+    return "早盘" if dt.hour < 12 else "收盘"
 
 
 def save_delivery_summary(summary):

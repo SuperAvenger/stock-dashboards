@@ -82,6 +82,34 @@ class StockConfigAndArchiveTests(unittest.TestCase):
         self.assertNotRegex(deploy_text, re.compile(r"\b[0-9a-f]{32}\b"))
         self.assertNotIn("m_eyJ", deploy_text)
 
+    def test_archive_writes_step_summary_and_schedule_delay(self):
+        import os
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            out_dir = tmp_path / "output"
+            out_dir.mkdir()
+            (out_dir / "hk-data.json").write_text(json.dumps({"stocks": [{"symbol": "00700.HK"}]}), encoding="utf-8")
+            (out_dir / "us-data.json").write_text(json.dumps({"stocks": [{"symbol": "NVDA.US"}]}), encoding="utf-8")
+            (out_dir / "private-data.json").write_text(json.dumps({"companies": [{"id": "OPENAI"}]}), encoding="utf-8")
+            summary_file = tmp_path / "summary.md"
+            ts = datetime(2026, 12, 7, 1, 45, 0, tzinfo=timezone.utc)
+            with patch.dict(
+                os.environ,
+                {
+                    "GITHUB_EVENT_NAME": "schedule",
+                    "GITHUB_EVENT_SCHEDULE": "25 1 * * 1-5",
+                    "GITHUB_STEP_SUMMARY": str(summary_file),
+                },
+            ):
+                run_dir = archive_run.build_archive_bundle(out_dir, tmp_path / "bundle", now_utc=ts, run_id="3001")
+            meta = json.loads((run_dir / "run-meta.json").read_text(encoding="utf-8"))
+            self.assertEqual(meta["schedule_delay_minutes"], 20)
+            md = summary_file.read_text(encoding="utf-8")
+            self.assertIn("Daily Stock Dashboards Run Summary", md)
+            self.assertIn("20 min", md)
+
 
 if __name__ == "__main__":
     unittest.main()
